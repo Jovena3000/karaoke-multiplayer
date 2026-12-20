@@ -158,18 +158,22 @@
         
         // Pegar token e email da URL
         const urlParams = new URLSearchParams(window.location.search);
-        const token = urlParams.get('token');
-        const email = urlParams.get('email');
+        const token = (urlParams.get('token') || '').trim();
+        const email = (urlParams.get('email') || '').trim();
         
-        // Verificar se token e email existem
-        if (!token || !email) {
-            document.getElementById('alertMessage').innerHTML = '❌ Link inválido. Solicite uma nova recuperação de senha.';
+        // Verificar se token e email existem e são válidos
+        if (!token || !email || !email.includes('@')) {
+            document.getElementById('alertMessage').textContent = '❌ Link inválido. Solicite uma nova recuperação de senha.';
             document.getElementById('alertMessage').className = 'alert error';
-            document.querySelector('form').style.display = 'none';
+            document.getElementById('resetForm').style.display = 'none';
         }
+        
+        let enviando = false;
         
         async function redefinirSenha(event) {
             event.preventDefault();
+            
+            if (enviando) return;
             
             const novaSenha = document.getElementById('novaSenha').value;
             const confirmarSenha = document.getElementById('confirmarSenha').value;
@@ -185,35 +189,43 @@
                 return;
             }
             
-            const submitBtn = document.querySelector('button');
+            const submitBtn = document.querySelector('#resetForm button[type="submit"]');
+            enviando = true;
             submitBtn.disabled = true;
             submitBtn.innerHTML = '<span class="loading-spinner"></span> Redefinindo...';
             
             try {
                 const response = await fetch(`${API_URL}/auth/redefinir-senha`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-        token: token,
-        email: email,
-        novaSenha: novaSenha
-    })
-});                
-                const data = await response.json();
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        token: token,
+                        email: email,
+                        novaSenha: novaSenha
+                    })
+                });
                 
-                if (data.sucesso) {
+                // Evita erro caso a resposta não seja JSON (ex: erro 500/CORS)
+                const data = await response.json().catch(() => ({}));
+                
+                if (response.ok && data.sucesso) {
                     mostrarAlerta('✅ Senha redefinida com sucesso! Redirecionando para o login...', 'success');
                     setTimeout(() => {
                         window.location.href = '/login.html';
                     }, 3000);
                 } else {
-                    mostrarAlerta(data.mensagem || 'Erro ao redefinir senha', 'error');
+                    mostrarAlerta(
+                        data.mensagem || data.erro || 'Não foi possível redefinir a senha. O link pode ter expirado.',
+                        'error'
+                    );
+                    enviando = false;
                     submitBtn.disabled = false;
                     submitBtn.textContent = 'Redefinir Senha';
                 }
             } catch (error) {
                 console.error('Erro:', error);
-                mostrarAlerta('Erro ao conectar com o servidor', 'error');
+                mostrarAlerta('Erro ao conectar com o servidor. Tente novamente.', 'error');
+                enviando = false;
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'Redefinir Senha';
             }
