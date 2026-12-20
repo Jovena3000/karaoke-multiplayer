@@ -1,7 +1,7 @@
 {
   "name": "Karaokê Multiplayer",
   "short_name": "Karaokê",
-  "start_url": "/",
+  "start_url": "https://karaokemultiplayer.com.br/",
   "display": "standalone",
   "theme_color": "#6200EE",
   "background_color": "#ffffff",
